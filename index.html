@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A message for you</title>
+<style>
+html,body{margin:0;height:100%;background:#000;color:#ff7aa8;font-family:Consolas,"Courier New",monospace}
+body{display:flex;flex-direction:column;align-items:center;justify-content:center}
+canvas{max-width:100%}
+p{margin:12px;min-height:1.4em;text-align:center;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<p id="msg">Loading...</p>
+<script>
+// ===== CHANGE THESE =====
+const CONFIG = {
+  photo: "photo.jpg",
+  message: "You make me smile ♥",
+  symbols: " .·:+*♡♥♥",        // dark to bright
+  color: true,                  // false = all pink
+  columns: 110,                 // more = sharper
+  // positions as fractions of the photo: [x, y]
+  leftEye:  [0.38, 0.42],
+  rightEye: [0.62, 0.42],
+  mouth:    [0.50, 0.66]
+};
+// ========================
+const c = document.getElementById("c"), g = c.getContext("2d");
+const msg = document.getElementById("msg");
+const setup = location.search.includes("setup");
+const img = new Image();
+let W, H, cols, rows, data, cw, ch, start;
+
+img.onerror = () => msg.textContent = "photo.jpg not found. Put it next to index.html.";
+img.onload = () => { msg.textContent = ""; resize(); setup ? setupMode() : requestAnimationFrame(draw); };
+img.src = CONFIG.photo;
+
+function resize(){
+  const ratio = img.height / img.width;
+  W = Math.min(innerWidth - 16, (innerHeight - 90) / ratio, 700);
+  H = W * ratio;
+  const d = devicePixelRatio || 1;
+  c.width = W * d; c.height = H * d;
+  c.style.width = W + "px"; c.style.height = H + "px";
+  g.setTransform(d,0,0,d,0,0);
+  cols = CONFIG.columns; rows = Math.round(cols * ratio);
+  cw = W / cols; ch = H / rows;
+  const t = document.createElement("canvas");
+  t.width = cols; t.height = rows;
+  const tg = t.getContext("2d");
+  tg.drawImage(img,0,0,cols,rows);
+  data = tg.getImageData(0,0,cols,rows).data;
+}
+addEventListener("resize", () => { if (data && !setup) resize(); });
+
+const bell = (dx,dy,rx,ry) => Math.exp(-((dx/rx)**2 + (dy/ry)**2));
+
+function draw(now){
+  start ??= now;
+  const t = (now - start) / 1000;
+  const shown = Math.min(rows, Math.floor(t / 6 * rows));   // 6 second reveal
+  const alive = Math.max(0, t - 6.5);
+  const b = alive % 3.5;
+  const blink = alive && b < 0.3 ? Math.sin(b / 0.3 * Math.PI) : 0;
+  const smile = Math.min(1, Math.max(0, alive - 1) / 1.5);
+  const gap = Math.abs(CONFIG.rightEye[0] - CONFIG.leftEye[0]);
+  const aspect = img.height / img.width;
+
+  g.clearRect(0,0,W,H);
+  g.font = `bold ${Math.max(cw,ch)*1.25}px Consolas,monospace`;
+  g.textAlign = "center"; g.textBaseline = "middle";
+
+  for (let y = 0; y < shown; y++) for (let x = 0; x < cols; x++){
+    let u = (x + .5) / cols, v = (y + .5) / rows;
+    let lid = 0;
+    // blink: cover the eye from above with the skin over it
+    for (const e of [CONFIG.leftEye, CONFIG.rightEye]){
+      const dx = (u - e[0]) / (gap*.24), dy = (v - e[1]) * aspect / (gap*.14);
+      if (dx*dx + dy*dy < 1 && dy < -1 + 2*blink) lid = gap*.2/aspect;
+    }
+    // smile: lift the mouth corners and widen slightly
+    const m = CONFIG.mouth;
+    for (const side of [-1,1]){
+      const k = bell(u - (m[0] + side*gap*.38), (v - m[1])*aspect, gap*.2, gap*.2) * smile;
+      v += k * gap*.11 / aspect;
+      u -= k * side * gap*.05;
+    }
+    v -= lid;
+    const px = Math.max(0, Math.min(cols-1, Math.floor(u*cols)));
+    const py = Math.max(0, Math.min(rows-1, Math.floor(v*rows)));
+    const i = (py*cols + px) * 4;
+    const r = data[i], gr = data[i+1], bl = data[i+2];
+    const light = (.3*r + .59*gr + .11*bl) / 255;
+    const s = CONFIG.symbols[Math.min(CONFIG.symbols.length-1, Math.floor(light*CONFIG.symbols.length))];
+    g.fillStyle = CONFIG.color ? `rgb(${Math.min(255,r*1.2+20)},${Math.min(255,gr*1.2+20)},${Math.min(255,bl*1.2+20)})` : "#ff7aa8";
+    g.fillText(s, (x+.5)*cw, (y+.5)*ch);
+  }
+  if (alive > 2) msg.textContent = CONFIG.message.slice(0, Math.floor((alive-2)*12));
+  requestAnimationFrame(draw);
+}
+
+// open index.html?setup and tap: left eye, right eye, mouth
+function setupMode(){
+  const names = ["the eye on the left side","the eye on the right side","the middle of the mouth"], pts = [];
+  g.drawImage(img,0,0,W,H);
+  msg.textContent = "Tap " + names[0];
+  c.onclick = e => {
+    if (pts.length > 2) return;
+    const r = c.getBoundingClientRect();
+    pts.push([+((e.clientX-r.left)/r.width).toFixed(3), +((e.clientY-r.top)/r.height).toFixed(3)]);
+    msg.textContent = pts.length < 3 ? "Tap " + names[pts.length] :
+      `Copy into CONFIG:\nleftEye: [${pts[0]}],\nrightEye: [${pts[1]}],\nmouth: [${pts[2]}]`;
+  };
+}
+</script>
+</body>
+</html>
