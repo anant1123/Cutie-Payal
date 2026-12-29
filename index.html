@@ -21,7 +21,7 @@ const CONFIG = {
   message: "You make me smile ♥",
   symbols: " .·:+*♡♥♥",        // dark to bright
   color: true,                  // false = all pink
-  columns: 110,                 // more = sharper
+  columns: 160,                 // more = sharper
   // positions as fractions of the photo: [x, y]
   leftEye:  [0.38, 0.42],
   rightEye: [0.62, 0.42],
@@ -96,6 +96,7 @@ function draw(now){
     const light = (.3*r + .59*gr + .11*bl) / 255;
     const s = CONFIG.symbols[Math.min(CONFIG.symbols.length-1, Math.floor(light*CONFIG.symbols.length))];
     g.fillStyle = CONFIG.color ? `rgb(${Math.min(255,r*1.2+20)},${Math.min(255,gr*1.2+20)},${Math.min(255,bl*1.2+20)})` : "#ff7aa8";
+    g.globalAlpha = .5; g.fillRect(x*cw, y*ch, cw+.5, ch+.5); g.globalAlpha = 1;
     g.fillText(s, (x+.5)*cw, (y+.5)*ch);
   }
   if (alive > 2) msg.textContent = CONFIG.message.slice(0, Math.floor((alive-2)*12));
